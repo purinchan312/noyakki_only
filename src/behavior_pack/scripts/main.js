@@ -5,11 +5,13 @@ import { initGameOverService } from "./core/game_over.js";
 import { f01SharedFate } from "./features/f01_shared_fate.js";
 import { f02CivilizationDawn } from "./features/f02_civilization_dawn.js";
 import { f03Deadline } from "./features/f03_deadline.js";
+import { f04CoordinateShare } from "./features/f04_coordinate_share.js";
 
 // 1. すべての機能モジュールをメモリ上に先に登録（Early-Execution 安全・world API 未呼び出し）
 registerFeature(f01SharedFate);
 registerFeature(f02CivilizationDawn);
 registerFeature(f03Deadline);
+registerFeature(f04CoordinateShare);
 
 // 2. startup イベントで /noyakki_only:config コマンドを登録
 registerConfigCommand();

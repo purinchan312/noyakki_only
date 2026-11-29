@@ -132,6 +132,44 @@ export function setJsonProp(fullKey, value) {
 }
 
 /**
+ * JSON 配列型 DynamicProperty を安全に読み込む。
+ * @param {string} fullKey
+ * @param {Array<unknown>} [defaultValue=[]]
+ * @returns {Array<unknown>}
+ */
+export function getJsonArrayProp(fullKey, defaultValue = []) {
+  try {
+    const raw = world.getDynamicProperty(fullKey);
+    if (typeof raw !== "string" || raw.length === 0) {
+      return [...defaultValue];
+    }
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed)) {
+      return parsed;
+    }
+  } catch {
+    // ワールド未準備または破損データ時は既定値へフォールバックする
+  }
+  return [...defaultValue];
+}
+
+/**
+ * JSON 配列型 DynamicProperty を書き込む。
+ * @param {string} fullKey
+ * @param {Array<unknown>} value
+ * @returns {boolean}
+ */
+export function setJsonArrayProp(fullKey, value) {
+  try {
+    world.setDynamicProperty(fullKey, JSON.stringify(Array.isArray(value) ? value : []));
+    return true;
+  } catch {
+    // ワールド未準備または容量超過等の例外時は false を返す
+    return false;
+  }
+}
+
+/**
  * アドオン全体で統一利用するゲーム内経過日数（0始まり）を返す。
  * @returns {number}
  */

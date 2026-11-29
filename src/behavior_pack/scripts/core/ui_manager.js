@@ -60,19 +60,20 @@ export async function openBulkToggleForm(player) {
     return;
   }
 
-  const features = getFeatures();
-  if (features.length === 0) {
+  const toggleableFeatures = getFeatures().filter((feature) => feature.alwaysOn !== true);
+  if (toggleableFeatures.length === 0) {
     try {
-      player.sendMessage("§c[のやっきー専用] 設定可能な機能モジュールが登録されていません。");
+      player.sendMessage("§c[のやっきー専用] ON/OFF 切替可能な機能モジュールが登録されていません。");
     } catch {
       // 送信失敗は無視
     }
+    await openRootMenu(player);
     return;
   }
 
   const form = new ModalFormData().title("一括 ON/OFF 切替");
 
-  for (const feature of features) {
+  for (const feature of toggleableFeatures) {
     form.toggle(`${feature.title} を有効にする`, {
       defaultValue: feature.isEnabled()
     });
@@ -88,8 +89,8 @@ export async function openBulkToggleForm(player) {
   }
 
   let changed = false;
-  for (let i = 0; i < features.length; i++) {
-    const feature = features[i];
+  for (let i = 0; i < toggleableFeatures.length; i++) {
+    const feature = toggleableFeatures[i];
     const nextEnabled = Boolean(response.formValues[i]);
     const beforeEnabled = feature.isEnabled();
     if (nextEnabled !== beforeEnabled) {
@@ -134,9 +135,12 @@ export async function openRootMenu(player) {
     .button("一括 ON/OFF 切替");
 
   for (const feature of features) {
-    const label = feature.isEnabled()
-      ? `${feature.title} [§aON§r]`
-      : `${feature.title} [§7OFF§r]`;
+    const label =
+      feature.alwaysOn === true
+        ? `${feature.title} [§a常時ON§r]`
+        : feature.isEnabled()
+          ? `${feature.title} [§aON§r]`
+          : `${feature.title} [§7OFF§r]`;
     form.button(label);
   }
 

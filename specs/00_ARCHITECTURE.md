@@ -11,7 +11,7 @@ AIエージェント（Antigravity）は、**アドオンの新規作成時・�
 ### 1.1 プロジェクト基本情報
 * **アドオン表示名**: `のやっきー専用`
 * **英語識別子 / 名前空間**: `noyakki_only`
-* **初期バージョン**: `v1.0.0`（`[1, 0, 0]` — `00_ARCHITECTURE.md` および `01`〜`03` を含む初期構成）
+* **現在バージョン**: `v1.1.0`（`[1, 1, 0]` — `00_ARCHITECTURE.md` および `01`〜`04` を含む構成。初期構成 `01`〜`03` 時点の初期バージョンは `v1.0.0`）
 * **動作対象環境**: Minecraft Bedrock Edition クライアントホスト（ローカルマルチ）× ハードコアモード
 * **ターゲットエンジン・API**:
   * `manifest.json` の `min_engine_version` は `[1, 26, 60]`（Bedrock 26.60 基準）とする。
@@ -38,8 +38,9 @@ AIエージェント（Antigravity）は、**アドオンの新規作成時・�
 7. **独自アイテムによる設定導線および非ホストへのコマンド開放の禁止**
    * 設定画面を開くためのカスタムアイテムやバニラアイテム流用は一切実装してはならない。
    * 本アドオンが提供する `/noyakki_only:config` および今後追加されるすべての独自コマンドは **ワールドのホストのみ利用可能** とし、ゲストプレイヤーへの利用許可・例外許可を一切設けてはならない。
-8. **デフォルトON（未設定時介入）の禁止**
-   * `01`〜`03` および今後追加されるすべての機能モジュールは独立した ON/OFF フラグを持ち、初期値は必ず **`OFF`（`false`）** とする。未設定時にバニラのハードコア挙動へ介入してはならない。
+8. **縛り系機能のデフォルトON（未設定時介入）の禁止**
+   * `01`〜`03` および今後追加される縛りプレイ系機能モジュールは独立した ON/OFF フラグを持ち、初期値は必ず **`OFF`（`false`）** とする。未設定時にバニラのハードコア挙動へ介入してはならない。
+   * ただし、`04 座標共有` のように個別仕様書で **「常時ON（`alwaysOn: true`）」** と明記されたユーティリティ機能モジュールは例外とし、ON/OFF フラグを持たずアドオン導入時から常に有効状態として稼働させる。
 9. **高負荷ループ処理の禁止**
    * クライアントホスト端末への負荷を抑えるため、毎ティック（$1\text{ tick}$）の全チャンク走査や全エンティティ走査は禁止し、イベント駆動（`beforeEvents` / `afterEvents`）と適切な間隔の `system.runInterval`（$5 \sim 20\text{ tick}$）を組み合わせること。
 
@@ -59,21 +60,22 @@ AIエージェント（Antigravity）は、**アドオンの新規作成時・�
 ```text
 noyakki_only/
 ├── dist/                                       # パッケージ出力先（tools/ 配下のスクリプトで自動生成）
-│   └── noyakki_only_v1.0.0.mcpack              # 配布・導入用パック（将来RP追加時は .mcaddon）
+│   └── noyakki_only_v1.1.0.mcpack              # 配布・導入用パック（将来RP追加時は .mcaddon）
 ├── specs/                                      # 仕様書ディレクトリ（Single Source of Truth）
 │   ├── 00_ARCHITECTURE.md                      # 本ファイル（共通規約・絶対禁止事項・UI基盤・ビルド規約）
-│   ├── 01_shared_fate.md                       # 機能仕様 #01: 一蓮托生 (Shared Fate)
-│   ├── 02_civilization_dawn.md                 # 機能仕様 #02: 文明開化 (Civilization Dawn)
-│   ├── 03_deadline.md                          # 機能仕様 #03: デッドライン (Deadline)
-│   └── 04_<next_feature>.md                    # 以降、随時追加される機能仕様書
+│   ├── 01_shared_fate.md                       # 機能仕様 #01: 一蓮托生 (Shared Fate) [デフォルトOFF]
+│   ├── 02_civilization_dawn.md                 # 機能仕様 #02: 文明開化 (Civilization Dawn) [デフォルトOFF]
+│   ├── 03_deadline.md                          # 機能仕様 #03: デッドライン (Deadline) [デフォルトOFF]
+│   ├── 04_coordinate_share.md                  # 機能仕様 #04: 座標共有 (Coordinate Share) [常時ON]
+│   └── 05_<next_feature>.md                    # 以降、随時追加される機能仕様書
 ├── src/                                        # ソースコード本体（素の JavaScript ES Modules）
 │   └── behavior_pack/                          # ビヘイビアーパック
 │       ├── manifest.json                       # UUID固定・バージョン自動更新対象
 │       ├── pack_icon.png                       # パックアイコン（PowerShell / .NET 10 で生成）
 │       ├── texts/
 │       │   ├── languages.json                  # ["ja_JP", "en_US"]
-│       │   ├── ja_JP.lang                      # 日本語翻訳定義（UTF-8 BOMなし）
-│       │   └── en_US.lang
+│       │   ├── ja_JP.lang                      # 日本語翻訳定義（UTF-8 BOMなし・pack.nameにバージョン表記）
+│       │   └── en_US.lang                      # 英語翻訳定義（UTF-8 BOMなし・pack.nameにバージョン表記）
 │       └── scripts/
 │           ├── main.js                         # エントリポイント（コア初期化と各機能モジュールの登録のみ）
 │           ├── core/
@@ -85,7 +87,8 @@ noyakki_only/
 │           └── features/
 │               ├── f01_shared_fate.js          # 機能 #01: 一蓮托生
 │               ├── f02_civilization_dawn.js    # 機能 #02: 文明開化（アイテム分類辞書は別JSへ分割可）
-│               └── f03_deadline.js             # 機能 #03: デッドライン
+│               ├── f03_deadline.js             # 機能 #03: デッドライン
+│               └── f04_coordinate_share.js     # 機能 #04: 座標共有
 ├── tools/                                      # ビルド・検証・補助スクリプト（PowerShell / .NET 10 標準のみ）
 │   ├── build.ps1                               # オフライン構文検証 ＋ dist/ への .mcpack / .mcaddon 出力
 │   └── generate_icon.ps1                       # pack_icon.png 自動生成スクリプト（.NET標準機能または自前PNG出力）
@@ -96,10 +99,11 @@ noyakki_only/
 ### 機能モジュールの標準インターフェース (`feature_registry.js`)
 各機能ファイル（`src/behavior_pack/scripts/features/fNN_<name>.js`）はクラス継承を用いず、以下のプロパティと関数を持つシンプルなプレーンオブジェクトとしてエクスポートし、`main.js` へ登録する。これにより、機能追加・機能削除時に既存機能のコードを書き換えることなく設定メニューや一括ON/OFF画面へ自動反映させる。
 
-* `id`: 機能プレフィックス（例: `"f01"`, `"f02"`, `"f03"`）
-* `title`: 日本語機能名（例: `"一蓮托生"`, `"文明開化"`, `"デッドライン"`）
+* `id`: 機能プレフィックス（例: `"f01"`, `"f02"`, `"f03"`, `"f04"`）
+* `title`: 日本語機能名（例: `"一蓮托生"`, `"文明開化"`, `"デッドライン"`, `"座標共有"`）
+* `alwaysOn`（任意、`boolean`、デフォルト `false`）: `true` の場合はON/OFF切り替えを持たない常時稼働機能として扱い、`isEnabled()` は常に `true` を返し、一括 ON/OFF 切替フォームのトグル対象から除外する。
 * `isEnabled()`: 現在その機能が有効（`true`）かどうかを返す関数
-* `setEnabled(enabled)`: 機能の有効/無効フラグを更新し、有効化時の初期化同期（経過日数の基準値セット等）を行う関数
+* `setEnabled(enabled)`: 機能の有効/無効フラグを更新し、有効化時の初期化同期（経過日数の基準値セット等）を行う関数（`alwaysOn: true` の場合は無処理）
 * `openSettingsForm(player, onBack)`: 個別設定用の `ModalFormData` を開き、保存または閉鎖後に `onBack()` で親メニューへ戻れる関数
 * `getStatusSummary()`: ルート設定画面の本文に表示する現在の設定・進行状況テキスト（1行）を返す関数
 * `init()`: イベント購読および定期監視（`system.runInterval`）を開始する初期化関数
@@ -145,13 +149,13 @@ noyakki_only/
    * **ボタン構成**:
      * **先頭ボタン**: `一括 ON/OFF 切替` $\rightarrow$ 押下すると「一括 ON/OFF 切替フォーム」を開く。
      * **2番目以降のボタン**: 登録順に各機能モジュールのボタンを動的生成する。
-       * ラベル書式: ON時は `"{機能名} [§aON§r]"`、OFF時は `"{機能名} [§7OFF§r]"`
+       * ラベル書式: `alwaysOn === true` の場合は `"{機能名} [§a常時ON§r]"`、ON時は `"{機能名} [§aON§r]"`、OFF時は `"{機能名} [§7OFF§r]"`
        * 押下すると該当モジュールの `openSettingsForm(player, () => openRootMenu(player))` を呼び出し、個別設定へ遷移する。
 2. **一括 ON/OFF 切替フォーム (`ModalFormData`)**
-   * ワールド新規作成直後に複数の縛り機能を素早くまとめて有効化できるよう、`feature_registry` に登録されている全機能の `toggle`（ラベル: `"{機能名} を有効にする"`、初期値: `feature.isEnabled()`）のみを縦に並べたフォームを表示する。
+   * ワールド新規作成直後に複数の縛り機能を素早くまとめて有効化できるよう、`feature_registry` に登録されている機能のうち **`alwaysOn !== true`（ON/OFF切替可能な機能）のみ** を抽出し、`toggle`（ラベル: `"{機能名} を有効にする"`、初期値: `feature.isEnabled()`）を縦に並べたフォームを表示する。
    * 送信時、変更があった各機能に対して `feature.setEnabled(newValue)` を呼び出して保存し、完了メッセージを通知した上でルート設定メニューを再表示する。
 3. **各機能の個別設定フォーム (`ModalFormData`)**
-   * 各仕様書（`01`〜`03` 等）で定義された ON/OFF トグルおよび詳細パラメータ（日数・メッセージ等）を編集・保存し、保存後にルート設定メニューへ戻る。
+   * 各仕様書（`01`〜`04` 等）で定義された設定項目（ON/OFFトグル・日数・メッセージ・上限値等）を編集・保存し、保存後にルート設定メニューへ戻る。
 
 ---
 
@@ -177,7 +181,7 @@ noyakki_only/
 
 * **キー命名規則**:
   * コア基盤: `noyakki_only:core.<key>`
-  * 各機能モジュール: `noyakki_only:fNN.<key>`（例: `noyakki_only:f01.enabled`, `noyakki_only:f02.days_json`, `noyakki_only:f03.days`）
+  * 各機能モジュール: `noyakki_only:fNN.<key>`（例: `noyakki_only:f01.enabled`, `noyakki_only:f02.days_json`, `noyakki_only:f03.days`, `noyakki_only:f04.list_json`）
   * 未初期化（`undefined`）時は必ず各仕様書で定義されたデフォルト値を返すラッパー関数経由で読み書きする。
 * **ゲーム内日数の共通基準**:
   * アドオン全体を通して、現在日数は **`world.getDay()`**（ゲーム内HUDの「プレイした日数」表示と完全一致する $0$ 始まりの整数）に統一する。
@@ -203,7 +207,7 @@ Antigravity は以下のいずれの作業を行う際にも、**作業着手前
 `src/behavior_pack/manifest.json`（および将来 `src/resource_pack/manifest.json` が存在する場合は両方）の `header.version` と `modules` 内の `version`（`[major, minor, patch]`）を以下の規則で更新する。
 
 * **初期状態（`00` + `01`〜`03` 実装完了時点）**: `v1.0.0`（`[1, 0, 0]`）
-* **新規マークダウン（`04_*.md` 等）追加時**: $+0.1.0$ — `minor` を $+1$ し、`patch` を $0$ にリセットする（例: `[1, 0, 0]` から `[1, 1, 0]` へ更新）。
+* **新規マークダウン（`04_*.md` 等）追加時**: $+0.1.0$ — `minor` を $+1$ し、`patch` を $0$ にリセットする（例: `04_coordinate_share.md` 追加により `[1, 0, 0]` から `[1, 1, 0]` へ更新）。
 * **既存マークダウンの修正・バグ修正・機能削除のみの場合**: $+0.0.1$ — `patch` を $+1$ する（例: `[1, 1, 0]` から `[1, 1, 1]` へ更新）。
 * **UUID固定の原則**: `header.uuid` および各 `modules[].uuid` は初回生成後に固定し、以降のバージョンアップ時に絶対に変更してはならない（ワールド上で別パック扱いになり重複適用や DynamicProperty 消失が起きるのを防ぐため）。
 * **登録画面でのバージョン表記（必須）**: マイクラ統合版のビヘイビアーパック一覧・登録画面でバージョンを即座に判別できるよう、`src/behavior_pack/texts/ja_JP.lang` の `pack.name` を `のやっきー専用 v{major}.{minor}.{patch}`、`src/behavior_pack/texts/en_US.lang` の `pack.name` を `Noyakki Only v{major}.{minor}.{patch}` とし、`manifest.json` のバージョン更新時に必ず同期する。
