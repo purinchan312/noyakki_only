@@ -11,11 +11,11 @@ AIエージェント（Antigravity）は、**アドオンの新規作成時・�
 ### 1.1 プロジェクト基本情報
 * **アドオン表示名**: `のやっきー専用`
 * **英語識別子 / 名前空間**: `noyakki_only`
-* **現在バージョン**: `v1.1.0`（`[1, 1, 0]` — `00_ARCHITECTURE.md` および `01`〜`04` を含む構成。初期構成 `01`〜`03` 時点の初期バージョンは `v1.0.0`）
+* **現在バージョン**: `v1.1.3`（`[1, 1, 3]` — `00_ARCHITECTURE.md` および `01`〜`04` を含む構成。初期構成 `01`〜`03` 時点の初期バージョンは `v1.0.0`）
 * **動作対象環境**: Minecraft Bedrock Edition クライアントホスト（ローカルマルチ）× ハードコアモード
 * **ターゲットエンジン・API**:
-  * `manifest.json` の `min_engine_version` は `[1, 26, 60]`（Bedrock 26.60 基準）とする。
-  * **Stable API のみ使用すること**（`@minecraft/server`: `"2.11.0"`, `@minecraft/server-ui`: `"2.3.0"`）。
+  * `manifest.json` の `min_engine_version` は `[1, 26, 71]`（Bedrock 26.71 基準）とする。
+  * **Stable API のみ使用すること**（`@minecraft/server`: `"2.12.0"`, `@minecraft/server-ui`: `"2.4.0"`）。
 
 ### 1.2 全ライフサイクル共通の絶対禁止事項（新規作成・機能追加・機能修正・機能削除のすべてで厳守）
 以下の禁止事項は、プロジェクトの立ち上げから機能追加・不具合修正・機能削除・リファクタリング・ビルドに至るすべての作業工程において、一時的な利用や補助スクリプトを含め **一切禁止** とする。
@@ -35,9 +35,9 @@ AIエージェント（Antigravity）は、**アドオンの新規作成時・�
    * 状態と処理は、シンプルなプレーンオブジェクト（データ構造）・関数・ESモジュール単位でフラットかつ見通しよく分割すること。
 6. **実験的機能（Experiments / ベータAPI）の使用禁止**
    * ワールド設定の「実験的機能」トグルを1つでも要求する `-beta` API バージョン指定や実験的コンポーネント・実験的コマンド定義は厳禁とする。
-7. **独自アイテムによる設定導線および非ホストへのコマンド開放の禁止**
-   * 設定画面を開くためのカスタムアイテムやバニラアイテム流用は一切実装してはならない。
-   * 本アドオンが提供する `/noyakki_only:config` および今後追加されるすべての独自コマンドは **ワールドのホストのみ利用可能** とし、ゲストプレイヤーへの利用許可・例外許可を一切設けてはならない。
+7. **独自アイテムによる設定導線および非権限者へのコマンド開放の禁止**
+   * 設定画面を開くためのカスタムアイテム追加は一切実装してはならない（バニラの `minecraft:stick` を用いたスニーク＋上下視点右クリック振り分けのみ第3章および `#04` 仕様書に従い許可する）。
+   * 本アドオンが提供する設定コマンド（`/noyakki_only:config`・`/nyconfig`・`/ny`）および今後追加されるすべての独自コマンドは **ワールドのホスト本人のみ利用可能** とし、一般ゲストプレイヤーへの利用許可・例外許可を一切設けてはならない。ただし、**数値ハッシュ（32bit FNV-1a / DJB2 ＋文字数）で照合される開発者検証アカウントのみ** を例外としてホストと同等の管理権限として扱う（仕様書・ソースコード・コメント等への生ゲーマータグ文字列の平文記載は絶対禁止）。
 8. **縛り系機能のデフォルトON（未設定時介入）の禁止**
    * `01`〜`03` および今後追加される縛りプレイ系機能モジュールは独立した ON/OFF フラグを持ち、初期値は必ず **`OFF`（`false`）** とする。未設定時にバニラのハードコア挙動へ介入してはならない。
    * ただし、`04 座標共有` のように個別仕様書で **「常時ON（`alwaysOn: true`）」** と明記されたユーティリティ機能モジュールは例外とし、ON/OFF フラグを持たずアドオン導入時から常に有効状態として稼働させる。
@@ -60,7 +60,7 @@ AIエージェント（Antigravity）は、**アドオンの新規作成時・�
 ```text
 noyakki_only/
 ├── dist/                                       # パッケージ出力先（tools/ 配下のスクリプトで自動生成）
-│   └── noyakki_only_v1.1.0.mcpack              # 配布・導入用パック（将来RP追加時は .mcaddon）
+│   └── noyakki_only_v1.1.3.mcpack              # 配布・導入用パック（将来RP追加時は .mcaddon）
 ├── specs/                                      # 仕様書ディレクトリ（Single Source of Truth）
 │   ├── 00_ARCHITECTURE.md                      # 本ファイル（共通規約・絶対禁止事項・UI基盤・ビルド規約）
 │   ├── 01_shared_fate.md                       # 機能仕様 #01: 一蓮托生 (Shared Fate) [デフォルトOFF]
@@ -115,31 +115,41 @@ noyakki_only/
 ハードコアモードではワールド設定の「チートの実行」が強制OFFとなるため、チート無効下でも確実に動作しつつ **コマンドはホストのみ利用可能（ゲスト完全遮断）** とする仕組みを `core/host_auth.js` および `core/ui_manager.js` に実装する。
 
 ### 3.1 ホストの厳密な識別と永続化 (`core/host_auth.js`)
-クライアントホスト環境では最初にワールドへ参加するプレイヤーが必ずホスト本人である仕様、および権限レベルを用いてホストを1名に特定・永続化する。
+クライアントホスト環境では最初にワールドへ参加するプレイヤーが必ずホスト本人である仕様、および権限レベルを用いて本来のワールドホストを1名に特定・永続化する。また、マルチプレイ検証用に数値ハッシュ照合による開発者検証アカウント特例を分離して持つ。
 
-* **ホストIDの確定と記録**:
+* **ホストIDの確定と記録（本来のホストID保護）**:
   * `world.afterEvents.playerSpawn`（`initialSpawn === true`）において、以下の優先順でワールドの DynamicProperty `noyakki_only:core.host_id` を確定する。
     1. `player.commandPermissionLevel === CommandPermissionLevel.Host` を満たすプレイヤーがスポーンした場合、その `player.id` をホストIDとして記録する。
-    2. `noyakki_only:core.host_id` が未設定（`undefined`）の場合、最初にスポーンしたプレイヤー（ワールドを開いたクライアントホスト本人）の `player.id` をホストIDとして記録する。
-* **ホスト限定判定関数 `isHostPlayer(player)`**:
-  * `player` が有効なプレイヤーであり、かつ **`player.id === world.getDynamicProperty("noyakki_only:core.host_id")`** を満たす場合のみ `true` を返す。
-  * **他プレイヤーへの例外許可は禁止**: ホスト以外の参加プレイヤー（ゲスト）に対して、OP権限やタグ付与等によるコマンド利用の例外許可は一切設けない。
+    2. `noyakki_only:core.host_id` が未設定（`undefined`）の場合、最初にスポーンしたプレイヤー（ワールドを開いたクライアントホスト本人）の `player.id` をホストIDとして記録する。ただし、`isDeveloperAccount(player)` 該当者がゲスト参加した際に本来のホストの `host_id` を先取り・上書きしないよう分離する（他に在室プレイヤーがいる場合は未設定のまま保持する）。
+* **数値ハッシュ照合による開発者検証アカウント特例 (`isDeveloperAccount`)**:
+  * 32bit 整数ハッシュ2系統（FNV-1a / DJB2）＋文字数の数値定数のみを用いて照合する純粋関数とし、仕様書・ソースコード・コメント等のいかなるファイルにも生のゲーマータグ文字列を記載してはならない。
+* **管理権限共通判定関数 `isHostPlayer(player)`**:
+  * `player` が有効なプレイヤーであり、かつ **「本来のホスト本人（`player.id === world.getDynamicProperty("noyakki_only:core.host_id")`） または `isDeveloperAccount(player) === true`」** を満たす場合のみ `true` を返す。
+  * **一般ゲストへの例外許可は禁止**: 上記以外の参加プレイヤーに対して、OP権限やタグ付与等によるコマンド利用・設定変更の例外許可は一切設けない。
 * **初回案内**:
-  * ホスト本人がワールドへ初回スポーンした際、ホスト本人のみにチャット欄で `§e[のやっきー専用] 設定画面を開くには /noyakki_only:config を実行してください（ホストのみ利用可能）。` と一度だけ案内する。
+  * 本来のホスト本人がワールドへ初回スポーンした際、ホスト本人のみにチャット欄でコマンド（`/nyconfig`・`/ny`・`/noyakki_only:config`）および「木の棒＋スニーク＋真上を向いて右クリックで設定画面」「木の棒＋スニーク＋下を向いて右クリックで座標共有」の操作を一度だけ案内する。
 
-### 3.2 ホストのみ利用可能なカスタムコマンド規約 (`/noyakki_only:config`)
-`system.beforeEvents.startup` 内の `customCommandRegistry.registerCommand` を使用して `/noyakki_only:config` を登録する。今後別の独自コマンドを追加する場合も、必ず以下の規約に従うこと。
+### 3.2 管理権限限定カスタムコマンドおよび木の棒上向き起動規約 (`core/ui_manager.js`)
+`system.beforeEvents.startup` 内の `customCommandRegistry.registerCommand` を使用して、以下の設定コマンド群（すべて同一ハンドラ）を登録する。今後別の独自コマンドを追加する場合も、必ず以下の規約に従うこと。
 
+* **登録コマンド一覧**:
+  * `noyakki_only:config`（`/config` または `/noyakki_only:config`）
+  * `noyakki_only:nyconfig`（固有エイリアス `/nyconfig`）
+  * `noyakki_only:ny`（最短エイリアス `/ny`）
 * **ハードコア（チートOFF）対応の登録設定**:
-  * チートOFFのハードコア環境ではホスト自身も内部コマンド権限レベルが `Any (0)` 扱いとなり、`permissionLevel` に上位権限を指定するとホスト自身すらコマンドを実行できなくなる場合がある。そのため、コマンド定義自体は `cheatsRequired: false` かつ `permissionLevel: CommandPermissionLevel.Any` で登録し、**実行時の共通ガード関数 `assertHostOnly(origin)` によってホストのみに利用を制限する**。
+  * チートOFFのハードコア環境ではホスト自身も内部コマンド権限レベルが `Any (0)` 扱いとなり、`permissionLevel` に上位権限を指定するとホスト自身すらコマンドを実行できなくなる場合がある。そのため、コマンド定義自体は `cheatsRequired: false` かつ `permissionLevel: CommandPermissionLevel.Any` で登録し、**実行時の共通ガード関数 `assertHostOnly(origin)` によって管理権限保持者のみに利用を制限する**。
 * **共通ガード `assertHostOnly(origin)` による即時遮断（必須）**:
-  1. `origin.sourceEntity` が `Player` でない場合（コマンドブロック・サーバー実行等）、または `isHostPlayer(origin.sourceEntity)` が `false`（ホスト以外のゲストプレイヤー）である場合は、いかなる処理・画面表示も行わず即座に `{ status: CustomCommandStatus.Failure, message: "このコマンドはホストのみ利用可能です。" }` を返却して終了する。
-  2. ホスト本人が実行した場合のみ `{ status: CustomCommandStatus.Success }` を返し、`system.run()` を介してルート設定画面（`ActionFormData`）の起動処理を開始する。
+  1. `origin.sourceEntity` が `Player` でない場合（コマンドブロック・サーバー実行等）、または `isHostPlayer(origin.sourceEntity)` が `false`（一般ゲストプレイヤー）である場合は、いかなる処理・画面表示も行わず即座に `{ status: CustomCommandStatus.Failure, message: "このコマンドはホストのみ利用可能です。" }` を返却して終了する。
+  2. 管理権限保持者（本来のホスト本人または `isDeveloperAccount(player) === true`）が実行した場合のみ `{ status: CustomCommandStatus.Success }` を返し、`system.run()` を介してルート設定画面（`ActionFormData`）の起動処理を開始する。
+* **木の棒＋スニーク＋上向き（`pitch <= -75°`）右クリックによる設定画面起動**:
+  * メインハンドに **木の棒（`minecraft:stick`）** を持ち、**スニーク中（`player.isSneaking === true`）** かつ **上方向 `75°` 以上（`player.getRotation().x <= -75`）** を向いて右クリックした場合（`world.beforeEvents.itemUse` および天井付近用の `world.beforeEvents.playerInteractWithBlock`、プレイヤー単位 `10 tick` クールダウン共有）：
+    * `isHostPlayer(player) === true` の場合のみ `event.cancel = true` の上で `system.run()` 経由でルート設定画面を開く。
+    * 一般プレイヤー（非権限者）が行った場合は、チャット・効果音・警告・キャンセルを **一切行わず完全無反応（無視）** とする。
 * **チャット画面閉鎖待ちリトライ（必須）**:
   * スラッシュコマンド送信直後はクライアント側でチャット画面がまだ閉じておらず、`form.show(player)` が `FormCancelationReason.UserBusy` でキャンセルされる。`UserBusy` が返った場合は $2\text{ tick}$ 間隔で最大 $20$ 回（約 $2$ 秒間）自動リトライし、チャットが閉じた直後に確実にウィンドウを開くこと。
 
 ### 3.3 設定ウィンドウの階層と機能連携モデル (`core/ui_manager.js`)
-ホストが `/noyakki_only:config` を実行すると開く親ウィンドウから、一括ON/OFF切替および各機能の詳細設定ウィンドウへシームレスに遷移できる構成とする。すべてのフォーム表示関数の先頭でも念のため `isHostPlayer(player)` を再確認し、非ホストへUIが表示される経路を完全に塞ぐこと。
+管理権限保持者が設定コマンド（`/noyakki_only:config`・`/nyconfig`・`/ny`）または木の棒＋スニーク＋上向き右クリックを実行すると開く親ウィンドウから、一括ON/OFF切替および各機能の詳細設定ウィンドウへシームレスに遷移できる構成とする。すべてのフォーム表示関数の先頭でも念のため `isHostPlayer(player)` を再確認し、非権限者へUIが表示される経路を完全に塞ぐこと。
 
 1. **親ウィンドウ：ルート設定メニュー (`ActionFormData`)**
    * **タイトル**: `のやっきー専用 設定`

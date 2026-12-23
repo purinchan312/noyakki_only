@@ -380,8 +380,8 @@ if (-not (Test-Path $manifestPath)) {
     }
 
     $minVer = @($manifest.header.min_engine_version)
-    if ($minVer.Count -ne 3 -or $minVer[0] -ne 1 -or $minVer[1] -ne 26 -or $minVer[2] -ne 60) {
-        Add-Failure "manifest.json min_engine_version must be [1, 26, 60]."
+    if ($minVer.Count -ne 3 -or $minVer[0] -ne 1 -or $minVer[1] -ne 26 -or $minVer[2] -ne 71) {
+        Add-Failure "manifest.json min_engine_version must be [1, 26, 71]."
     }
 
     $hdrVer = @($manifest.header.version)
@@ -445,8 +445,8 @@ if (-not (Test-Path $manifestPath)) {
     }
 
     $allowedDeps = @{
-        "@minecraft/server" = "2.11.0"
-        "@minecraft/server-ui" = "2.3.0"
+        "@minecraft/server" = "2.12.0"
+        "@minecraft/server-ui" = "2.4.0"
     }
     $foundDeps = New-Object System.Collections.Generic.HashSet[string]
     foreach ($dep in $manifest.dependencies) {

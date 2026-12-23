@@ -304,7 +304,23 @@ const DIRT_IDS = new Set([
   "suspicious_sand",
   "suspicious_gravel",
   "clay",
-  "clay_ball"
+  "clay_ball",
+  "snow",
+  "snow_block",
+  "snow_layer",
+  "snowball",
+  "snow_bricks",
+  "snow_brick_stairs",
+  "snow_brick_slab",
+  "snow_brick_double_slab",
+  "double_snow_brick_slab",
+  "snow_brick_wall",
+  "chiseled_snow_bricks",
+  "snow_bricks_stairs",
+  "snow_bricks_slab",
+  "snow_bricks_double_slab",
+  "double_snow_bricks_slab",
+  "snow_bricks_wall"
 ]);
 
 const BONE_DYE_IDS = new Set([
@@ -477,7 +493,10 @@ const STONE_VARIANT_PREFIXES = [
   "smooth_sandstone",
   "red_sandstone",
   "cut_red_sandstone",
-  "smooth_red_sandstone"
+  "smooth_red_sandstone",
+  "calcite",
+  "polished_calcite",
+  "polished_calcite_brick"
 ];
 
 for (const prefix of STONE_VARIANT_PREFIXES) {
@@ -486,6 +505,7 @@ for (const prefix of STONE_VARIANT_PREFIXES) {
   STONE_BED_IDS.add(`${prefix}_stairs`);
   STONE_BED_IDS.add(`${prefix}_slab`);
   STONE_BED_IDS.add(`${prefix}_double_slab`);
+  STONE_BED_IDS.add(`double_${prefix}_slab`);
   STONE_BED_IDS.add(`${prefix}_wall`);
 }
 
@@ -496,6 +516,22 @@ STONE_BED_IDS.add("chiseled_tuff");
 STONE_BED_IDS.add("chiseled_tuff_bricks");
 STONE_BED_IDS.add("chiseled_sandstone");
 STONE_BED_IDS.add("chiseled_red_sandstone");
+STONE_BED_IDS.add("calcite_pillar");
+STONE_BED_IDS.add("chiseled_calcite");
+STONE_BED_IDS.add("chiseled_polished_calcite");
+STONE_BED_IDS.add("calcite_bricks");
+STONE_BED_IDS.add("calcite_brick_stairs");
+STONE_BED_IDS.add("calcite_brick_slab");
+STONE_BED_IDS.add("calcite_brick_double_slab");
+STONE_BED_IDS.add("double_calcite_brick_slab");
+STONE_BED_IDS.add("calcite_brick_wall");
+STONE_BED_IDS.add("polished_calcite_bricks_stairs");
+STONE_BED_IDS.add("polished_calcite_bricks_slab");
+STONE_BED_IDS.add("polished_calcite_bricks_double_slab");
+STONE_BED_IDS.add("double_polished_calcite_bricks_slab");
+STONE_BED_IDS.add("polished_calcite_bricks_wall");
+STONE_BED_IDS.add("chiseled_soulshale");
+STONE_BED_IDS.add("soulshale");
 
 const LEATHER_IDS = new Set([
   "leather",
@@ -545,7 +581,29 @@ const GLASS_IDS = new Set([
   "glass_pane",
   "stained_glass",
   "stained_glass_pane",
-  "glass_bottle"
+  "glass_bottle",
+  "ice",
+  "packed_ice",
+  "blue_ice",
+  "frosted_ice",
+  "packed_ice_bricks",
+  "packed_ice_brick_stairs",
+  "packed_ice_brick_slab",
+  "packed_ice_brick_double_slab",
+  "double_packed_ice_brick_slab",
+  "packed_ice_brick_wall",
+  "packed_ice_bricks_stairs",
+  "packed_ice_bricks_slab",
+  "packed_ice_bricks_double_slab",
+  "double_packed_ice_bricks_slab",
+  "packed_ice_bricks_wall",
+  "chiseled_packed_ice",
+  "chiseled_packed_ice_bricks",
+  "brittle_ice",
+  "icicle",
+  "ice_crystal",
+  "ice_crystals",
+  "ice_ball"
 ]);
 
 for (const color of DYE_COLORS) {
@@ -760,7 +818,30 @@ const DIAMOND_IDS = new Set([
   "diamond_leggings",
   "diamond_boots",
   "diamond_horse_armor",
-  "jukebox"
+  "jukebox",
+  "music_disc_flurry",
+  "music_disc_13",
+  "music_disc_cat",
+  "music_disc_blocks",
+  "music_disc_chirp",
+  "music_disc_far",
+  "music_disc_mall",
+  "music_disc_mellohi",
+  "music_disc_stal",
+  "music_disc_strad",
+  "music_disc_ward",
+  "music_disc_11",
+  "music_disc_wait",
+  "music_disc_otherside",
+  "music_disc_5",
+  "music_disc_pigstep",
+  "music_disc_relic",
+  "music_disc_creator",
+  "music_disc_creator_music_box",
+  "music_disc_precipice",
+  "music_disc_tears",
+  "music_disc_lava_chicken",
+  "disc_fragment_5"
 ]);
 
 const SPECIAL_WEAPONS_IDS = new Set([
@@ -1049,13 +1130,20 @@ export function classifyItemGroups(itemStackOrTypeId) {
     if (isFood) matched.push("food");
   }
 
-  if (DIRT_IDS.has(shortId)) matched.push("dirt");
+  if (DIRT_IDS.has(shortId) || shortId.startsWith("snow_brick")) matched.push("dirt");
   if (BONE_DYE_IDS.has(shortId)) matched.push("bone_dye");
   if (COAL_IDS.has(shortId)) matched.push("coal");
-  if (STONE_BED_IDS.has(shortId)) matched.push("stone_bed");
+  if (
+    STONE_BED_IDS.has(shortId) ||
+    shortId === "calcite" ||
+    shortId.startsWith("calcite_") ||
+    shortId.startsWith("polished_calcite")
+  ) {
+    matched.push("stone_bed");
+  }
   if (LEATHER_IDS.has(shortId)) matched.push("leather");
   if (STRING_IDS.has(shortId)) matched.push("string");
-  if (GLASS_IDS.has(shortId)) matched.push("glass");
+  if (GLASS_IDS.has(shortId) || shortId.startsWith("packed_ice_brick")) matched.push("glass");
   if (COPPER_IDS.has(shortId)) matched.push("copper");
   if (HUNTING_IDS.has(shortId)) matched.push("hunting");
   if (IRON_IDS.has(shortId) || shortId.endsWith("_bucket")) {
@@ -1063,7 +1151,13 @@ export function classifyItemGroups(itemStackOrTypeId) {
   }
   if (REDSTONE_IDS.has(shortId)) matched.push("redstone");
   if (GOLD_IDS.has(shortId)) matched.push("gold");
-  if (DIAMOND_IDS.has(shortId)) matched.push("diamond");
+  if (
+    DIAMOND_IDS.has(shortId) ||
+    shortId.startsWith("music_disc_") ||
+    shortId.startsWith("record_")
+  ) {
+    matched.push("diamond");
+  }
   if (SPECIAL_WEAPONS_IDS.has(shortId)) matched.push("special_weapons");
   if (POTION_IDS.has(shortId)) matched.push("potion");
   if (OBSIDIAN_IDS.has(shortId)) matched.push("obsidian");

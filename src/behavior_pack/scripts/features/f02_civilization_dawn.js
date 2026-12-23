@@ -175,20 +175,34 @@ function evaluateItemAccess(itemStackOrTypeId, currentDay, daysMap) {
 }
 
 /**
- * プレイヤーが手に持っているアイテム（メインハンド優先、空ならオフハンド）を取得する。
+ * プレイヤーが手に持っているアイテム（メインハンド・オフハンド両方）を取得する。
  * @param {import("@minecraft/server").Player} player
- * @returns {import("@minecraft/server").ItemStack | undefined}
+ * @param {import("@minecraft/server").ItemStack | undefined} eventItemStack
+ * @returns {import("@minecraft/server").ItemStack[]}
  */
-function getHeldItemForPlacement(player) {
+function getHeldItemsForInteraction(player, eventItemStack) {
+  const items = [];
+  if (eventItemStack) {
+    items.push(eventItemStack);
+  }
   try {
     const eq = player.getComponent("minecraft:equippable");
-    if (!eq) {
-      return undefined;
+    if (eq) {
+      if (!eventItemStack) {
+        const mainhand = eq.getEquipment(EquipmentSlot.Mainhand);
+        if (mainhand) {
+          items.push(mainhand);
+        }
+      }
+      const offhand = eq.getEquipment(EquipmentSlot.Offhand);
+      if (offhand) {
+        items.push(offhand);
+      }
     }
-    return eq.getEquipment(EquipmentSlot.Mainhand) ?? eq.getEquipment(EquipmentSlot.Offhand);
   } catch {
-    return undefined;
+    // 取得不可時はスキップ
   }
+  return items;
 }
 
 /**
@@ -809,6 +823,9 @@ function init() {
     if (!access.allowed) {
       event.cancel = true;
       scheduleBlockedNotification(player, access, currentDay);
+      system.run(() => {
+        enforcePlayerEquipment(player, getCurrentDay(), getDaysMap());
+      });
     }
   });
 
@@ -880,13 +897,17 @@ function init() {
       return;
     }
 
-    // 手持ちアイテム（メインハンドまたはオフハンド）が未解放ならブロック設置・作用を遮断する
-    const heldItem = itemStack ?? getHeldItemForPlacement(player);
-    if (heldItem) {
+    // 手持ちアイテム（メインハンドおよびオフハンドの両方）が未解放ならブロック設置・作用を遮断する
+    const heldItems = getHeldItemsForInteraction(player, itemStack);
+    for (const heldItem of heldItems) {
       const access = evaluateItemAccess(heldItem, currentDay, daysMap);
       if (!access.allowed) {
         event.cancel = true;
         scheduleBlockedNotification(player, access, currentDay);
+        system.run(() => {
+          enforcePlayerEquipment(player, getCurrentDay(), getDaysMap());
+        });
+        return;
       }
     }
   });
@@ -909,6 +930,9 @@ function init() {
     if (!access.allowed) {
       event.cancel = true;
       scheduleBlockedNotification(player, access, currentDay);
+      system.run(() => {
+        enforcePlayerEquipment(player, getCurrentDay(), getDaysMap());
+      });
     }
   });
 

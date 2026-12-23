@@ -26,6 +26,7 @@ const MAX_MAX_PER_PLAYER = 100;
 const GUI_OPEN_COOLDOWN_TICKS = 10;
 const REGISTER_COOLDOWN_TICKS = 40;
 const MAX_NAME_LENGTH = 24;
+const STICK_DOWN_MIN_PITCH = 45;
 
 const DIMENSION_LABELS = {
   "minecraft:overworld": "現世",
@@ -237,6 +238,20 @@ function sanitizeCoordinateName(rawName) {
     .replace(/§/g, "")
     .replace(/[\r\n\t]+/g, " ")
     .trim();
+}
+
+/**
+ * プレイヤーのピッチ角（上下の向き: 真上=-90 / 水平=0 / 真下=+90）を取得する。
+ * @param {import("@minecraft/server").Player} player
+ * @returns {number | undefined}
+ */
+function getPlayerPitch(player) {
+  try {
+    const rot = player.getRotation();
+    return rot && typeof rot.x === "number" && Number.isFinite(rot.x) ? rot.x : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 /**
@@ -819,45 +834,66 @@ async function openSettingsForm(player, onBack) {
 function getStatusSummary() {
   const totalCount = getCoordinateRecords().length;
   const maxTotal = getMaxTotal();
-  return `・座標共有: 常時ON（登録数 ${totalCount}/${maxTotal} / 木の棒スニーク右クリックで開く）`;
+  return `・座標共有: 常時ON（登録数 ${totalCount}/${maxTotal} / 木の棒スニーク下向き右クリックで開く）`;
 }
 
 /**
- * 木の棒＋スニーク右クリックの起動トリガーと離脱クリーンアップを初期化する。
+ * 木の棒＋スニーク＋下向き（pitch >= 45）右クリックで座標共有GUIを起動する。
+ * @param {unknown} player
+ * @param {{ itemStack?: import("@minecraft/server").ItemStack, cancel: boolean }} event
+ */
+function handleStickDownwardTrigger(player, event) {
+  if (!isValidPlayer(player)) {
+    return;
+  }
+
+  let isSneaking = false;
+  try {
+    isSneaking = Boolean(player.isSneaking);
+  } catch {
+    isSneaking = false;
+  }
+  if (!isSneaking) {
+    return;
+  }
+
+  const pitch = getPlayerPitch(player);
+  if (pitch === undefined || pitch < STICK_DOWN_MIN_PITCH) {
+    return;
+  }
+
+  if (!isHoldingStickInMainhand(player, event.itemStack)) {
+    return;
+  }
+
+  // バニラ操作との競合を避けるため常にキャンセルする
+  event.cancel = true;
+
+  const nowTick = system.currentTick;
+  const lastOpenTick = lastGuiOpenTickByPlayer.get(player.id);
+  if (
+    (typeof lastOpenTick === "number" && nowTick - lastOpenTick < GUI_OPEN_COOLDOWN_TICKS) ||
+    activeGuiPlayers.has(player.id)
+  ) {
+    return;
+  }
+
+  lastGuiOpenTickByPlayer.set(player.id, nowTick);
+  system.run(() => {
+    void launchCoordinateShareGui(player);
+  });
+}
+
+/**
+ * 木の棒＋スニーク＋下向き右クリックの起動トリガーと離脱クリーンアップを初期化する。
  */
 function init() {
   world.beforeEvents.playerInteractWithBlock.subscribe((event) => {
-    const player = event.player;
-    if (!isValidPlayer(player)) {
-      return;
-    }
+    handleStickDownwardTrigger(event.player, event);
+  });
 
-    let isSneaking = false;
-    try {
-      isSneaking = Boolean(player.isSneaking);
-    } catch {
-      isSneaking = false;
-    }
-    if (!isSneaking || !isHoldingStickInMainhand(player, event.itemStack)) {
-      return;
-    }
-
-    // バニラ操作との競合を避けるため常にキャンセルする
-    event.cancel = true;
-
-    const nowTick = system.currentTick;
-    const lastOpenTick = lastGuiOpenTickByPlayer.get(player.id);
-    if (
-      (typeof lastOpenTick === "number" && nowTick - lastOpenTick < GUI_OPEN_COOLDOWN_TICKS) ||
-      activeGuiPlayers.has(player.id)
-    ) {
-      return;
-    }
-
-    lastGuiOpenTickByPlayer.set(player.id, nowTick);
-    system.run(() => {
-      void launchCoordinateShareGui(player);
-    });
+  world.beforeEvents.itemUse.subscribe((event) => {
+    handleStickDownwardTrigger(event.source, event);
   });
 
   if (world.afterEvents.playerLeave && typeof world.afterEvents.playerLeave.subscribe === "function") {
